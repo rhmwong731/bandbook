@@ -314,3 +314,7 @@ body.night #viewport { background: #000; }
 .song-credit { font-size: .8em; opacity: .7; margin-top: 2px; }
 .song-copyright { font-size: .7em; opacity: .6; margin-top: 24px; }
 #app.stage .song-credit, #app.stage .song-copyright { display: none; }
+
+/* stage: scroll speed buttons appear only while auto-scroll is running */
+#stageBar #sgSlow, #stageBar #sgFast { display: none; }
+#stageBar.scrolling #sgSlow, #stageBar.scrolling #sgFast { display: inline-flex; align-items: center; justify-content: center; }

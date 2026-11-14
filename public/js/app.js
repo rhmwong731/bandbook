@@ -424,6 +424,8 @@ function tick(t) {
 function startScroll() {
   state.scrolling = true;
   $('btnScroll').classList.add('on');
+  $('sgScroll')?.classList.add('on');
+  $('stageBar')?.classList.add('scrolling');
   pos = $('viewport').scrollTop;
   last = performance.now();
   requestAnimationFrame(tick);
@@ -431,6 +433,8 @@ function startScroll() {
 function stopScroll() {
   state.scrolling = false;
   $('btnScroll').classList.remove('on');
+  $('sgScroll')?.classList.remove('on');
+  $('stageBar')?.classList.remove('scrolling');
 }
 $('btnScroll').onclick = () => (state.scrolling ? stopScroll() : startScroll());
 $('viewport').addEventListener('wheel', stopScroll, { passive: true });
@@ -1392,6 +1396,7 @@ function metroResume() {
 function metroStart() {
   metro.countBars = Number($('mCount').value);
   metro.volume = Number($('mVol').value);
+  $('scrollSpeed').value = db.settings.get('scrollSpeed', 30);
   metro.beats = Number($('mBeats').value);
   buildDots();
   metro.onBeat = (beat, countIn) => {
@@ -1676,7 +1681,18 @@ $('btnStage').onclick = () => state.cur && setStage(true);
 $('sgExit').onclick = () => setStage(false);
 $('sgMore').onclick = () => { const on = $('stageBar').classList.toggle('more'); $('sgMore').classList.toggle('on', on); };
 $('mOpts').onclick = () => { const on = $('metroPanel').classList.toggle('opts-open'); $('mOpts').classList.toggle('on', on); $('mOpts').setAttribute('aria-expanded', String(on)); };
-$('sgScroll').onclick = () => { $('btnScroll').click(); $('sgScroll').classList.toggle('on', state.scrolling); };
+$('sgScroll').onclick = () => { $('btnScroll').click(); syncStageScroll(); };
+// speed − / + shows only while auto-scroll runs; changes apply live, no restart
+function syncStageScroll() { $('sgScroll').classList.toggle('on', state.scrolling); $('stageBar').classList.toggle('scrolling', state.scrolling); }
+function nudgeSpeed(f) {
+  const sp = $('scrollSpeed');
+  const v = Math.round(Math.min(Number(sp.max), Math.max(Number(sp.min), Number(sp.value) * f)));
+  sp.value = Math.min(Number(sp.max), Math.max(Number(sp.min), v === Number(sp.value) ? Number(sp.value) + Math.sign(f - 1) : v));
+  db.settings.set('scrollSpeed', Number(sp.value));
+  toast('Scroll speed ' + sp.value, 900);
+}
+$('sgSlow').onclick = () => nudgeSpeed(0.85);
+$('sgFast').onclick = () => nudgeSpeed(1.18);
 $('sgBig').onclick = () => $('zoomIn').onclick();
 $('sgSmall').onclick = () => $('zoomOut').onclick();
 document.addEventListener('keydown', (e) => {
