@@ -309,3 +309,8 @@ body.night #viewport { background: #000; }
 .capogrp button { padding-left: 8px; padding-right: 8px; }
 #btnCapo { min-width: 76px; }
 #btnCapo.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* credits: words / music above the chart, copyright below it; hidden in Stage view to save room */
+.song-credit { font-size: .8em; opacity: .7; margin-top: 2px; }
+.song-copyright { font-size: .7em; opacity: .6; margin-top: 24px; }
+#app.stage .song-credit, #app.stage .song-copyright { display: none; }

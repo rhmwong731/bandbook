@@ -9,7 +9,7 @@ const FLAT_KEYS = new Set(['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Dm', 'Gm', 'Cm', 
 export const CHORD_RE = /^[A-G][#b]?(?:maj|Maj|MAJ|min|Min|m|M|dim|aug|sus|add|°|\+|-)?[0-9]*(?:(?:sus|add|maj|dim|aug|alt|[#b+-])[0-9]*)*(?:\([^)]*\))?(?:\/[A-G][#b]?)?$/;
 
 const DIRECTIVE_ALIASES = {
-  t: 'title', title: 'title', st: 'subtitle', subtitle: 'subtitle', artist: 'artist', composer: 'artist',
+  t: 'title', title: 'title', st: 'subtitle', subtitle: 'subtitle', artist: 'artist', composer: 'composer', lyricist: 'lyricist', copyright: 'copyright',
   key: 'key', capo: 'capo', tempo: 'tempo', time: 'time', duration: 'duration', length: 'duration', audio: 'audio',
   c: 'comment', comment: 'comment', ci: 'comment', cb: 'comment',
   soc: 'start_chorus', start_of_chorus: 'start_chorus', eoc: 'end', end_of_chorus: 'end',
@@ -35,7 +35,7 @@ export function parseChordPro(text) {
         if (!g) continue;
         name = g[1] === 'end' ? 'end' : 'start_' + g[2].replace(/[^a-z0-9-]/g, '-');
       }
-      if (['title', 'subtitle', 'artist', 'key', 'capo', 'tempo', 'time', 'duration', 'audio'].includes(name)) meta[name] = value;
+      if (['title', 'subtitle', 'artist', 'composer', 'lyricist', 'copyright', 'key', 'capo', 'tempo', 'time', 'duration', 'audio'].includes(name)) meta[name] = value;
       else if (name === 'comment') lines.push({ type: 'comment', text: value });
       else if (name === 'end') lines.push({ type: 'sectionEnd' });
       else lines.push({ type: 'sectionStart', kind: name.replace('start_', ''), label: value });
@@ -177,7 +177,7 @@ export function formatDuration(sec) {
 
 // Set (or with an empty value remove) a {name: value} directive in ChordPro text. Returns new text.
 export function setDirective(text, name, value) {
-  const names = { duration: ['duration', 'length'], title: ['title', 't'], artist: ['artist', 'composer'], subtitle: ['subtitle', 'st'] }[name] || [name];
+  const names = { duration: ['duration', 'length'], title: ['title', 't'], artist: ['artist'], subtitle: ['subtitle', 'st'] }[name] || [name];
   const re = new RegExp('^\\s*\\{\\s*(?:' + names.join('|') + ')\\s*(?::[^}]*)?\\}\\s*$', 'i');
   const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
   const idx = lines.findIndex((l) => re.test(l));
@@ -189,7 +189,7 @@ export function setDirective(text, name, value) {
   } else {
     // keep new directives together with the other header directives at the top
     let at = 0;
-    while (at < lines.length && /^\s*\{\s*(title|t|subtitle|st|artist|composer|key|capo|tempo|time|duration|length|audio)\b/i.test(lines[at])) at++;
+    while (at < lines.length && /^\s*\{\s*(title|t|subtitle|st|artist|composer|lyricist|copyright|key|capo|tempo|time|duration|length|audio)\b/i.test(lines[at])) at++;
     lines.splice(at, 0, `{${name}: ${v}}`);
   }
   return lines.join('\n');
@@ -223,7 +223,7 @@ export function setDefine(text, chord, frets, strings) {
   if (idx >= 0) lines[idx] = line;
   else {
     let at = 0;
-    while (at < lines.length && /^\s*\{\s*(title|t|subtitle|st|artist|composer|key|capo|tempo|time|duration|length|audio|define)\b/i.test(lines[at])) at++;
+    while (at < lines.length && /^\s*\{\s*(title|t|subtitle|st|artist|composer|lyricist|copyright|key|capo|tempo|time|duration|length|audio|define)\b/i.test(lines[at])) at++;
     lines.splice(at, 0, line);
   }
   return lines.join('\n');
@@ -337,6 +337,9 @@ export function renderSheet(container, parsed, { transpose = 0, style = 'letters
   if (parsed.meta.duration) facts.push(formatDuration(parseDuration(parsed.meta.duration)));
   if (parsed.meta.time) facts.push(parsed.meta.time);
   if (facts.length) head.append(el('div', 'song-facts', facts.join('   ')));
+  const words = parsed.meta.lyricist, music = parsed.meta.composer;
+  const credit = words && music && words === music ? 'Words & music ' + words : [words && 'Words ' + words, music && 'Music ' + music].filter(Boolean).join(' · ');
+  if (credit) head.append(el('div', 'song-credit', credit));
   container.append(head);
 
   let cur = container;
@@ -365,6 +368,7 @@ export function renderSheet(container, parsed, { transpose = 0, style = 'letters
       cur.append(row);
     }
   }
+  if (parsed.meta.copyright) container.append(el('div', 'song-copyright', /^(\u00a9|\(c\))/i.test(parsed.meta.copyright) ? parsed.meta.copyright : '\u00a9 ' + parsed.meta.copyright));
 }
 
 function el(tag, cls, text) {

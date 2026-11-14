@@ -112,7 +112,7 @@ export function refreshMeta(song) {
   if (isDoc(song)) return song;
   const meta = parseChordPro(song.text).meta;
   song.title = meta.title || song.title || 'Untitled';
-  song.artist = meta.artist || '';
+  song.artist = meta.artist || meta.composer || '';
   song.key = meta.key || '';
   return song;
 }

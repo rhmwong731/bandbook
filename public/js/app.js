@@ -1496,7 +1496,7 @@ $('mInfo').onclick = async () => {
   await flush();
   const m = db.metaOf(song);
   const set = (id, v) => { $(id).value = v || ''; };
-  set('iTitle', song.title); set('iArtist', m.artist); set('iKey', m.key); set('iCapo', m.capo);
+  set('iTitle', song.title); set('iArtist', m.artist); set('iComposer', m.composer); set('iLyricist', m.lyricist); set('iCopyright', m.copyright); set('iKey', m.key); set('iCapo', m.capo);
   set('iTempo', m.tempo); set('iTime', m.time); set('iDur', m.duration); set('iAudio', m.audio);
   pendingAudio = undefined;
   const has = !!(await db.get('files', 'audio:' + song.id));
@@ -1520,12 +1520,12 @@ $('formInfo').addEventListener('submit', async (e) => {
   if (!song) return;
   const v = (id) => $(id).value.trim();
   const dur = v('iDur') ? formatDuration(parseDuration(v('iDur'))) : '';
-  const fields = { artist: v('iArtist'), key: v('iKey'), capo: v('iCapo'), tempo: v('iTempo'), time: v('iTime'), duration: dur === '0:00' ? '' : dur, audio: v('iAudio') };
+  const fields = { artist: v('iArtist'), composer: v('iComposer'), lyricist: v('iLyricist'), copyright: v('iCopyright'), key: v('iKey'), capo: v('iCapo'), tempo: v('iTempo'), time: v('iTime'), duration: dur === '0:00' ? '' : dur, audio: v('iAudio') };
   if (db.isDoc(song)) {
     song.title = v('iTitle') || song.title;
     song.artist = fields.artist;
     song.key = fields.key;
-    song.info = { capo: fields.capo, tempo: fields.tempo, time: fields.time, duration: fields.duration, audio: fields.audio };
+    song.info = { composer: fields.composer, lyricist: fields.lyricist, copyright: fields.copyright, capo: fields.capo, tempo: fields.tempo, time: fields.time, duration: fields.duration, audio: fields.audio };
   } else {
     let text = song.text;
     if (v('iTitle')) text = setDirective(text, 'title', v('iTitle'));
