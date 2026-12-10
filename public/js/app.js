@@ -453,8 +453,20 @@ function tick(t) {
   if (vp.scrollTop + vp.clientHeight >= vp.scrollHeight - 1) return stopScroll();
   requestAnimationFrame(tick);
 }
+// On a phone the audio bar folds away while scrolling. Move the scroll position by its height so the words stay put.
+const PHONE = matchMedia('(max-width: 600px), (max-height: 500px) and (pointer: coarse)');
+function foldAudioBar(on) {
+  const app = $('app');
+  if (app.classList.contains('scrolling') === on) return;
+  const vp = $('viewport');
+  const top = vp.getBoundingClientRect().top;
+  app.classList.toggle('scrolling', on);
+  if (PHONE.matches) vp.scrollTop += vp.getBoundingClientRect().top - top;
+}
+
 function startScroll() {
   state.scrolling = true;
+  foldAudioBar(true);
   $('btnScroll').classList.add('on');
   $('sgScroll')?.classList.add('on');
   $('stageBar')?.classList.add('scrolling');
@@ -464,6 +476,7 @@ function startScroll() {
 }
 function stopScroll() {
   state.scrolling = false;
+  foldAudioBar(false);
   $('btnScroll').classList.remove('on');
   $('sgScroll')?.classList.remove('on');
   $('stageBar')?.classList.remove('scrolling');
@@ -1525,6 +1538,9 @@ async function setupAudio() {
   else if (url && DIRECT_AUDIO.test(url)) src = url;
   else if (url) link = url;
   $('audioBar').hidden = !(src || link);
+  $('app').classList.toggle('has-audio', !!src);
+  $('audioBar').classList.remove('playing');
+  $('aMini').classList.remove('playing');
   for (const id of ['aPlay', 'aSeek', 'aTime', 'aSpeed']) $(id).hidden = !src;
   $('aLoop').parentElement.hidden = !src;
   $('aLink').hidden = !link;
@@ -1538,8 +1554,14 @@ async function setupAudio() {
   layout();
 }
 $('aPlay').onclick = () => { const el = $('audioEl'); if (el.paused) el.play().catch(() => toast('Could not play that audio')); else el.pause(); };
-$('audioEl').addEventListener('play', () => ($('aPlay').textContent = 'Pause'));
-$('audioEl').addEventListener('pause', () => ($('aPlay').textContent = 'Play'));
+$('aMini').onclick = () => $('aPlay').onclick();
+function showPlaying(on) {
+  $('aPlay').textContent = on ? 'Pause' : 'Play';
+  $('audioBar').classList.toggle('playing', on);
+  $('aMini').classList.toggle('playing', on);
+}
+$('audioEl').addEventListener('play', () => showPlaying(true));
+$('audioEl').addEventListener('pause', () => showPlaying(false));
 $('audioEl').addEventListener('timeupdate', () => {
   const el = $('audioEl');
   if (el.duration) $('aSeek').value = String(Math.round((el.currentTime / el.duration) * 1000));
