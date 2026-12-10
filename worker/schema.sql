@@ -48,3 +48,6 @@ CREATE TABLE IF NOT EXISTS song_versions (song_id TEXT NOT NULL, rev INTEGER NOT
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 INSERT OR IGNORE INTO meta (key, value) VALUES ('seq', '0');
 INSERT OR IGNORE INTO meta (key, value) VALUES ('folders', '[]');
+-- attached audio (the bytes live in KV) and song info for PDF / image charts
+CREATE TABLE IF NOT EXISTS song_audio (song_id TEXT PRIMARY KEY, ver TEXT, name TEXT, mime TEXT, size INTEGER, by TEXT, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS song_info (song_id TEXT PRIMARY KEY, json TEXT NOT NULL, ver TEXT NOT NULL);

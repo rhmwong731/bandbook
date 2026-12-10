@@ -7,7 +7,7 @@ import { assess } from './offline.js';
 import { buildBackup, restoreBackup, backupName } from './backup.js';
 import { InkLayer } from './ink.js';
 import * as srv from './server.js';
-import { resolveConflict, syncAll, shareSong, shareSetlist, removeSongEverywhere, removeSetEverywhere, keepOffDevice } from './sync.js';
+import { resolveConflict, syncAll, shareSong, shareSetlist, removeSongEverywhere, removeSetEverywhere, keepOffDevice, MAX_AUDIO } from './sync.js';
 import * as sets from './sets.js';
 import { enableDrag } from './dnd.js';
 import { byOrder, insertAmong, moveIndex } from './order.js';
@@ -1178,7 +1178,7 @@ $('btnSync').onclick = async () => {
     let stats = await syncAll((m) => { $('syncState').textContent = m; });
     for (let i = 0; i < 2 && stats.again; i++) { // something changed while we were uploading: pull it and merge, then upload again
       const more = await syncAll((m) => { $('syncState').textContent = m; });
-      stats = { ...more, setCopies: (stats.setCopies || 0) + (more.setCopies || 0), pulled: stats.pulled + more.pulled, pushed: stats.pushed + more.pushed, conflicts: stats.conflicts + more.conflicts, merged: (stats.merged || 0) + (more.merged || 0), ink: stats.ink + more.ink, sets: stats.sets + more.sets };
+      stats = { ...more, setCopies: (stats.setCopies || 0) + (more.setCopies || 0), pulled: stats.pulled + more.pulled, pushed: stats.pushed + more.pushed, conflicts: stats.conflicts + more.conflicts, merged: (stats.merged || 0) + (more.merged || 0), ink: stats.ink + more.ink, sets: stats.sets + more.sets, audio: stats.audio + more.audio };
     }
     await loadSongs();
     await loadSets();
@@ -1192,6 +1192,8 @@ $('btnSync').onclick = async () => {
     if (stats.pulled) bits.push(`${stats.pulled} downloaded`);
     if (stats.pushed) bits.push(`${stats.pushed} uploaded`);
     if (stats.ink) bits.push(`${stats.ink} annotation set${stats.ink > 1 ? 's' : ''}`);
+    if (stats.audio) bits.push(`${stats.audio} audio file${stats.audio > 1 ? 's' : ''}`);
+    if (stats.tooBig) bits.push(`${stats.tooBig} audio over 20 MB kept on this device only`);
     if (stats.sets) bits.push(`${stats.sets} set list${stats.sets > 1 ? 's' : ''}`);
     if (stats.merged) bits.push(`${stats.merged} edit${stats.merged > 1 ? 's' : ''} merged with the band's changes`);
     if (stats.setCopies) bits.push(`${stats.setCopies} set list${stats.setCopies > 1 ? 's' : ''} changed by two people (yours kept as “(my edits)”)`);
@@ -1520,7 +1522,7 @@ $('mInfo').onclick = async () => {
   pendingAudio = undefined;
   const has = !!(await db.get('files', 'audio:' + song.id));
   $('iDetach').hidden = !has;
-  $('iAttachNote').textContent = has ? 'An audio file is attached on this device.' : '';
+  $('iAttachNote').textContent = has ? 'An audio file is attached.' : '';
   $('dlgInfo').showModal();
 };
 $('iAttach').onclick = () => $('audioFile').click();
@@ -1530,7 +1532,7 @@ $('audioFile').onchange = (e) => {
   if (!f) return;
   pendingAudio = f;
   $('iDetach').hidden = false;
-  $('iAttachNote').textContent = `Will attach ${f.name} when you save.`;
+  $('iAttachNote').textContent = `Will attach ${f.name} when you save.` + (f.size > MAX_AUDIO ? ' It is over 20 MB, so it stays on this device only.' : '');
 };
 $('iDetach').onclick = () => { pendingAudio = null; $('iDetach').hidden = true; $('iAttachNote').textContent = 'Attached file will be removed when you save.'; };
 $('formInfo').addEventListener('submit', async (e) => {
@@ -1545,6 +1547,7 @@ $('formInfo').addEventListener('submit', async (e) => {
     song.artist = fields.artist;
     song.key = fields.key;
     song.info = { composer: fields.composer, lyricist: fields.lyricist, copyright: fields.copyright, capo: fields.capo, tempo: fields.tempo, time: fields.time, duration: fields.duration, audio: fields.audio };
+    song.infoDirty = true;
   } else {
     let text = song.text;
     if (v('iTitle')) text = setDirective(text, 'title', v('iTitle'));
@@ -1555,6 +1558,7 @@ $('formInfo').addEventListener('submit', async (e) => {
     if (state.mode === 'edit') $('editor').value = text;
   }
   song.updatedAt = Date.now();
+  if (pendingAudio !== undefined) song.audioDirty = true;
   await db.put('songs', song);
   if (pendingAudio instanceof File) await db.put('files', { id: 'audio:' + song.id, blob: pendingAudio, mime: pendingAudio.type || 'audio/mpeg', name: pendingAudio.name });
   else if (pendingAudio === null) await db.del('files', 'audio:' + song.id);

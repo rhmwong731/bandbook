@@ -38,7 +38,8 @@ Stick to one browser or installed app per device: each keeps its own saved data.
 |---|---|---|
 | Chord charts, PDFs, images, set lists, folder names | Band database | Everyone who joined |
 | Your annotations, transpose and metronome tempo | Band database, tied to your device's token | Only you (the server never sends them to anyone else) |
-| Song info for PDFs, attached audio files, display preferences | This device | Only you |
+| Song info for PDFs and images, attached audio files up to 20 MB (shared songs) | Band database and file store | Everyone who joined |
+| Display preferences, audio files over 20 MB | This device | Only you |
 
 Editing together: if two people change different lines of a song, sync merges both changes. If they change the same lines, sync stops for that song, marks it with a red **conflict** tag and shows both versions: **Use mine**, **Use the band's**, **Keep both** (yours becomes a separate "... (my edits)" song) or **Decide later**. Nothing uploads until you choose, so nobody's version is overwritten. Two people changing the same set list keeps yours as "... (my edits)". Every shared chart also keeps its last 20 saved versions: **More > Version history** lists who changed it and when, and **Restore** puts an old version back as a normal edit.
 

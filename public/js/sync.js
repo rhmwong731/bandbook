@@ -11,9 +11,70 @@ import { merge3 } from './merge.js';
 const hiddenIds = () => new Set(db.settings.get('hidden', []));
 const hide = (id) => db.settings.set('hidden', [...hiddenIds(), id].slice(-500));
 
+export const MAX_AUDIO = 20 * 1024 * 1024; // the server's limit; bigger files stay on the device that has them
+const INFO_KEYS = ['composer', 'lyricist', 'copyright', 'capo', 'tempo', 'time', 'duration', 'audio'];
+const infoOf = (s) => ({ artist: s.artist || '', key: s.key || '', ...(s.info || {}) });
+
+// Attached audio, and song info (including the audio link) for PDF / image charts. The last change wins.
+async function syncExtras(d, say, stats) {
+  const infoRows = new Map((d.info || []).map((r) => [r.song_id, r]));
+  const audioRows = new Map((d.audio || []).map((r) => [r.song_id, r]));
+  for (const s of await db.all('songs')) {
+    if (!s.driveId) continue;
+    if (db.isDoc(s)) {
+      const r = infoRows.get(s.id);
+      if (s.infoDirty || (!r && !s.infoVer && INFO_KEYS.some((k) => s.info?.[k]))) {
+        s.infoVer = (await srv.putInfo(s.id, infoOf(s))).ver;
+        s.infoDirty = false;
+        await db.put('songs', s);
+      } else if (r && r.ver !== s.infoVer) {
+        let j;
+        try { j = JSON.parse(r.json); } catch { j = null; }
+        if (j) {
+          const { artist, key, ...info } = j;
+          s.artist = artist || ''; s.key = key || ''; s.info = info; s.infoVer = r.ver;
+          await db.put('songs', s);
+          stats.pulled++;
+        }
+      }
+    }
+
+    const row = audioRows.get(s.id);
+    const file = await db.get('files', 'audio:' + s.id);
+    // attached before audio was shared: upload it if the band has none; if the band's is a different file, leave both be
+    const unshared = file && !s.audioVer && !s.audioDirty;
+    if (unshared && row?.ver && file.blob.size === row.size) { s.audioVer = row.ver; await db.put('songs', s); continue; }
+    if (s.audioDirty || (unshared && !row)) {
+      if (file && file.blob.size > MAX_AUDIO) { stats.tooBig++; continue; }
+      if (file) {
+        say(`Uploading audio for ${s.title}…`);
+        s.audioVer = (await srv.putAudio(s.id, file.blob, file.name)).ver;
+        stats.audio++;
+      } else {
+        await srv.delAudio(s.id);
+        s.audioVer = null;
+      }
+      s.audioDirty = false;
+      await db.put('songs', s);
+    } else if (row && !unshared && row.ver !== (s.audioVer || null)) {
+      if (row.ver) {
+        say(`Downloading audio for ${s.title}…`);
+        let blob;
+        try { blob = await srv.getAudio(s.id); } catch (e) { if (e.status === 404) continue; throw e; }
+        await db.put('files', { id: 'audio:' + s.id, blob, mime: row.mime || blob.type, name: row.name });
+        stats.audio++;
+      } else {
+        await db.del('files', 'audio:' + s.id);
+      }
+      s.audioVer = row.ver;
+      await db.put('songs', s);
+    }
+  }
+}
+
 export async function syncAll(say = () => {}) {
   if (!srv.isJoined()) throw new Error('Join your band first (Settings).');
-  const stats = { pulled: 0, pushed: 0, conflicts: 0, merged: 0, ink: 0, sets: 0 };
+  const stats = { pulled: 0, pushed: 0, conflicts: 0, merged: 0, ink: 0, sets: 0, audio: 0, tooBig: 0 };
   let retry = false; // something could not be fetched yet: do not move the cursor past it
 
   say('Checking for changes…');
@@ -37,7 +98,7 @@ export async function syncAll(say = () => {}) {
     if (hidden.has(r.id)) continue;
     const s = byId.get(r.id);
     if (r.deleted) {
-      if (s && s.driveId) { s.driveId = null; s.remoteModified = null; s.dirty = false; s.folderDirty = false; await db.put('songs', s); }
+      if (s && s.driveId) { s.driveId = null; s.remoteModified = null; s.dirty = false; s.folderDirty = false; s.audioVer = null; s.infoVer = null; await db.put('songs', s); }
       continue;
     }
     if (s && s.remoteModified === r.rev) continue;
@@ -169,6 +230,8 @@ export async function syncAll(say = () => {}) {
   const merged = (await srv.putFolders(db.getFolders(await db.all('songs')))).folders;
   db.saveFolders([...new Set([...db.getFolders(await db.all('songs')), ...merged, ...(d.folders || [])])]);
 
+  await syncExtras(d, say, stats); // last, so a large upload that fails does not hold up charts or annotations
+
   if (!retry) db.settings.set('syncSeq', d.seq);
   db.settings.set('lastSync', Date.now());
   return stats;
@@ -190,6 +253,11 @@ export async function shareSong(song) {
   if (doc) r = await srv.putFile(song.id, file.blob);
   if (!doc) song.baseText = song.text;
   song.driveId = song.id; song.remoteModified = r.rev; song.dirty = false; song.folderDirty = false; song.demo = false;
+  song.audioVer = null; song.infoVer = null;
+  const audio = await db.get('files', 'audio:' + song.id);
+  if (audio && audio.blob.size <= MAX_AUDIO) song.audioVer = (await srv.putAudio(song.id, audio.blob, audio.name)).ver;
+  song.audioDirty = false;
+  if (doc) { song.infoVer = (await srv.putInfo(song.id, infoOf(song))).ver; song.infoDirty = false; }
   await db.put('songs', song);
   const ink = await db.get('ink', song.id);
   if (ink) { ink.dirty = true; await db.put('ink', ink); }

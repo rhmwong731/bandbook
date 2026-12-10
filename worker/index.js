@@ -119,6 +119,65 @@ async function join(req, env) {
   return json({ token, member: { id, name }, band: env.BAND_NAME || 'Band' });
 }
 
+// Attached audio, and song info for PDF / image charts. Tables are made on first use, so a deploy needs no migration.
+let extrasReady = false;
+async function ensureExtras(env) {
+  if (extrasReady) return;
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS song_audio (song_id TEXT PRIMARY KEY, ver TEXT, name TEXT, mime TEXT, size INTEGER, by TEXT, at INTEGER NOT NULL)').run();
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS song_info (song_id TEXT PRIMARY KEY, json TEXT NOT NULL, ver TEXT NOT NULL)').run();
+  extrasReady = true;
+}
+const liveSong = (env, id) => env.DB.prepare('SELECT id, kind FROM songs WHERE id = ? AND deleted = 0').bind(id).first();
+const audioRow = (env, id) => env.DB.prepare('SELECT ver, mime FROM song_audio WHERE song_id = ?').bind(id).first();
+
+// ver NULL means "removed for the band", so other devices know to drop their copy
+async function saveAudioRow(env, me, id, ver, name, mime, size) {
+  await env.DB.prepare('INSERT INTO song_audio (song_id, ver, name, mime, size, by, at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(song_id) DO UPDATE SET ver = excluded.ver, name = excluded.name, mime = excluded.mime, size = excluded.size, by = excluded.by, at = excluded.at')
+    .bind(id, ver, name, mime, size, me.name, Date.now()).run();
+}
+
+async function putAudio(req, env, me, id) {
+  await ensureExtras(env);
+  if (!(await liveSong(env, id))) return fail(404, 'Create the song first.');
+  if (Number(req.headers.get('Content-Length') || 0) > MAX_FILE) return fail(413, 'That audio file is over 20 MB.');
+  const buf = await req.arrayBuffer();
+  if (buf.byteLength > MAX_FILE) return fail(413, 'That audio file is over 20 MB.');
+  const mime = str(req.headers.get('X-Mime'), 100) || 'audio/mpeg';
+  let name = 'audio';
+  try { name = str(decodeURIComponent(req.headers.get('X-Name') || ''), 200) || 'audio'; } catch { /* keep the default */ }
+  const old = await audioRow(env, id);
+  const ver = newId(); // a new key every time, so no device is handed a stale copy
+  await env.FILES.put(`audio:${id}:${ver}`, buf);
+  await saveAudioRow(env, me, id, ver, name, mime, buf.byteLength);
+  if (old?.ver) await env.FILES.delete(`audio:${id}:${old.ver}`);
+  return json({ ver });
+}
+
+async function getAudio(env, id) {
+  await ensureExtras(env);
+  const row = await audioRow(env, id);
+  const value = row?.ver && (await env.FILES.get(`audio:${id}:${row.ver}`, 'arrayBuffer'));
+  if (!value) return fail(404, 'No such file');
+  return new Response(value, { headers: { 'Content-Type': row.mime || 'audio/mpeg', 'Cache-Control': 'no-store', ...CORS } });
+}
+
+async function deleteAudio(env, me, id) {
+  await ensureExtras(env);
+  const old = await audioRow(env, id);
+  if (old?.ver) { await saveAudioRow(env, me, id, null, null, null, 0); await env.FILES.delete(`audio:${id}:${old.ver}`); }
+  return json({ ok: true });
+}
+
+async function putInfo(req, env, id) {
+  await ensureExtras(env);
+  if (!(await liveSong(env, id))) return fail(404, 'Create the song first.');
+  const b = await readJson(req, 10000);
+  const body = JSON.stringify(b.info && typeof b.info === 'object' ? b.info : {});
+  const ver = newId();
+  await env.DB.prepare('INSERT INTO song_info (song_id, json, ver) VALUES (?, ?, ?) ON CONFLICT(song_id) DO UPDATE SET json = excluded.json, ver = excluded.ver').bind(id, body, ver).run();
+  return json({ ver });
+}
+
 async function syncPull(url, env, me) {
   const since = Math.max(0, Number(url.searchParams.get('since')) || 0);
   const [songs, sets, ink, folders, seq] = await Promise.all([
@@ -128,7 +187,13 @@ async function syncPull(url, env, me) {
     env.DB.prepare("SELECT value FROM meta WHERE key = 'folders'").first(),
     env.DB.prepare("SELECT value FROM meta WHERE key = 'seq'").first(),
   ]);
-  return json({ seq: Number(seq.value), songs: songs.results, setlists: sets.results, ink: ink.results, folders: JSON.parse(folders.value) });
+  // Sent in full every time (it is only a short list), so a device that updates late still catches up.
+  await ensureExtras(env);
+  const [audio, info] = await Promise.all([
+    env.DB.prepare('SELECT a.song_id, a.ver, a.name, a.mime, a.size FROM song_audio a JOIN songs s ON s.id = a.song_id WHERE s.deleted = 0').all(),
+    env.DB.prepare('SELECT i.song_id, i.json, i.ver FROM song_info i JOIN songs s ON s.id = i.song_id WHERE s.deleted = 0').all(),
+  ]);
+  return json({ seq: Number(seq.value), songs: songs.results, setlists: sets.results, ink: ink.results, folders: JSON.parse(folders.value), audio: audio.results, info: info.results });
 }
 
 // Version history: the last HISTORY_KEEP texts of every chart, so a bad edit can be rolled back.
@@ -189,6 +254,7 @@ async function deleteSong(env, me, id) {
   await env.DB.prepare("UPDATE songs SET deleted = 1, text = '', rev = rev + 1, seq = ?, updated_by = ?, updated_at = ? WHERE id = ?").bind(seq, me.name, Date.now(), id).run();
   try { await ensureHistory(env); await env.DB.prepare('DELETE FROM song_versions WHERE song_id = ?').bind(id).run(); } catch { /* ignore */ }
   await env.FILES.delete('f:' + id);
+  await deleteAudio(env, me, id);
   return json({ ok: true });
 }
 
@@ -310,12 +376,14 @@ export default {
         if (!ID_RE.test(m[1])) return fail(400, 'Bad id');
         return await songHistory(env, m[1], m[2]);
       }
-      if ((m = p.match(/^\/api\/(songs|files|setlists|ink)\/([A-Za-z0-9_-]+)$/))) {
+      if ((m = p.match(/^\/api\/(songs|files|setlists|ink|audio|info)\/([A-Za-z0-9_-]+)$/))) {
         const [, kind, id] = m;
         if (!ID_RE.test(id)) return fail(400, 'Bad id');
         if (kind === 'songs') { if (M === 'PUT') return await putSong(req, env, me, id); if (M === 'DELETE') return await deleteSong(env, me, id); }
         if (kind === 'files') { if (M === 'PUT') return await putFile(req, env, me, id); if (M === 'GET') return await getFile(env, id); }
         if (kind === 'setlists') { if (M === 'PUT') return await putSetlist(req, env, me, id); if (M === 'DELETE') return await deleteSetlist(env, me, id); }
+        if (kind === 'audio') { if (M === 'PUT') return await putAudio(req, env, me, id); if (M === 'GET') return await getAudio(env, id); if (M === 'DELETE') return await deleteAudio(env, me, id); }
+        if (kind === 'info' && M === 'PUT') return await putInfo(req, env, id);
         if (kind === 'ink' && M === 'PUT') return await putInk(req, env, me, id);
       }
       return fail(404, 'Not found');

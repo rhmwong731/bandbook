@@ -132,6 +132,26 @@ assert.equal((await call('GET', '/api/sync', { token: B.token })).status, 401, '
 assert.equal((await call('GET', '/api/sync', { token: A.token })).status, 200);
 assert.equal((await call('GET', '/api/members', { headers: { 'X-Admin-Code': 'adminpass' } })).data.members.filter((m) => m.name === 'Raph').length, 1, 'linked device is not a second member');
 
+// --- attached audio and PDF song info are shared
+const au = id();
+await call('PUT', '/api/songs/' + au, { token: A.token, body: { baseRev: 0, kind: 'pdf', title: 'Aud', file_name: 'a.pdf' } });
+const mp3 = Buffer.from([73, 68, 51, 0, 255, 1, 2, 3]);
+const hdr = { 'X-Mime': 'audio/mpeg', 'X-Name': encodeURIComponent('Démo take.mp3'), 'Content-Type': 'application/octet-stream' };
+assert.equal((await call('PUT', '/api/audio/' + au, { raw: mp3 })).status, 401);
+assert.equal((await call('PUT', '/api/audio/' + id(), { token: A.token, raw: mp3, headers: hdr })).status, 404);
+const v1 = (await call('PUT', '/api/audio/' + au, { token: A.token, raw: mp3, headers: hdr })).data.ver;
+await call('PUT', '/api/info/' + au, { token: A.token, body: { info: { audio: 'https://example.com/x.mp3' } } });
+let ex = (await call('GET', '/api/sync?since=999999', { token: A2.token })).data;
+assert.deepEqual(ex.audio.map((a) => [a.song_id, a.ver, a.name, a.size]), [[au, v1, 'Démo take.mp3', 8]], 'listed whatever the cursor');
+assert.equal(JSON.parse(ex.info[0].json).audio, 'https://example.com/x.mp3');
+assert.deepEqual([...(await call('GET', '/api/audio/' + au, { token: A2.token })).data], [...mp3]);
+assert.equal((await call('PUT', '/api/audio/' + au, { token: A.token, raw: Buffer.alloc(20 * 1024 * 1024 + 1), headers: hdr })).status, 413, '20 MB limit');
+await call('DELETE', '/api/audio/' + au, { token: A.token });
+assert.equal((await call('GET', '/api/sync?since=0', { token: A.token })).data.audio[0].ver, null, 'removal is passed on');
+assert.equal((await call('GET', '/api/audio/' + au, { token: A.token })).status, 404);
+await call('DELETE', '/api/songs/' + au, { token: A.token });
+assert.equal((await call('GET', '/api/sync?since=0', { token: A.token })).data.audio.length, 0);
+
 // --- recovery code for a member with no signed-in device
 const admin = { 'X-Admin-Code': 'adminpass' };
 assert.equal((await call('POST', `/api/members/${A.member.id}/link`, { body: {} })).status, 403, 'needs the admin code');

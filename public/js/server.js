@@ -72,6 +72,10 @@ export const songVersion = async (id, rev) => (await request('GET', '/api/songs/
 export const delSong = async (id) => (await request('DELETE', '/api/songs/' + id)).data;
 export const putFile = async (id, blob) => (await request('PUT', '/api/files/' + id, { raw: blob, headers: { 'X-Mime': blob.type || 'application/octet-stream', 'Content-Type': 'application/octet-stream' } })).data;
 export const getFile = async (id) => (await request('GET', '/api/files/' + id)).res.blob();
+export const putAudio = async (id, blob, name) => (await request('PUT', '/api/audio/' + id, { raw: blob, headers: { 'X-Mime': blob.type || 'audio/mpeg', 'X-Name': encodeURIComponent(name || 'audio'), 'Content-Type': 'application/octet-stream' } })).data;
+export const getAudio = async (id) => (await request('GET', '/api/audio/' + id)).res.blob();
+export const delAudio = async (id) => (await request('DELETE', '/api/audio/' + id)).data;
+export const putInfo = async (id, info) => (await request('PUT', '/api/info/' + id, { body: { info } })).data;
 export const putSet = async (id, body) => (await request('PUT', '/api/setlists/' + id, { body })).data;
 export const delSet = async (id) => (await request('DELETE', '/api/setlists/' + id)).data;
 export const putInk = async (songId, json) => (await request('PUT', '/api/ink/' + songId, { body: { json } })).data;
