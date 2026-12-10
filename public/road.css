@@ -146,7 +146,7 @@ dialog label input { text-transform: none; letter-spacing: 0; }
 #unlockBtn { background: #161616; border: 3px solid #303030; border-radius: 6px; min-height: 0; font: 700 15px var(--fn); letter-spacing: .12em; text-transform: uppercase; }
 #unlockBtn::before { background: var(--accent); }
 #unlockBtn.holding { color: var(--onacc); transition: color .6s linear .3s; }
-#toast { background: var(--tape); color: var(--tape-ink); border: 0; border-radius: 0; clip-path: var(--jag); padding: 11px 20px; font: 700 15px var(--fn); letter-spacing: .08em; text-transform: uppercase; transform: translateX(-50%) translateY(20px) rotate(-1deg); }
+#toast { background: var(--tape); color: var(--tape-ink); border: 0; border-radius: 0; clip-path: var(--jag); padding: 11px 20px; font: 700 15px var(--fn); letter-spacing: .08em; text-transform: uppercase; transform: translateX(-50%) translateY(-20px) rotate(-1deg); }
 #toast.show { transform: translateX(-50%) rotate(-1deg); }
 
 /* ---- phone ---- */

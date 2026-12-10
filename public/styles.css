@@ -87,7 +87,7 @@ dialog label input { margin-top: 4px; color: var(--text); }
 .menu { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .menu button { text-align: left; padding: 11px 12px; }
 
-#toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(20px); background: #0d0f14; color: #fff; border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; opacity: 0; pointer-events: none; transition: .2s; max-width: 90vw; z-index: 50; }
+#toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(-20px); background: #0d0f14; color: #fff; border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; opacity: 0; pointer-events: none; transition: .2s; max-width: 90vw; z-index: 50; }
 #toast.show { opacity: 1; transform: translateX(-50%); }
 
 #sideScrim { display: none; }
@@ -318,3 +318,11 @@ body.night #viewport { background: #000; }
 /* stage: scroll speed buttons appear only while auto-scroll is running */
 #stageBar #sgSlow, #stageBar #sgFast { display: none; }
 #stageBar.scrolling #sgSlow, #stageBar.scrolling #sgFast { display: inline-flex; align-items: center; justify-content: center; }
+
+/* pop-ups sit at the top so they never cover the controls */
+#toast { top: calc(env(safe-area-inset-top) + 10px); bottom: auto; }
+#toast button { pointer-events: auto; margin-left: 10px; padding: 6px 14px; }
+#toast:not(.show) button { pointer-events: none; }
+#sgUpNext { display: none; }
+#app.stage #sgUpNext:not(:empty) { display: block; position: fixed; top: calc(env(safe-area-inset-top) + 6px); right: 8px; z-index: 5; max-width: 55vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 10px; background: rgba(0,0,0,.72); color: #fff; font-size: 13px; border-radius: 6px; pointer-events: none; }
+@media print { #sgUpNext { display: none !important; } }

@@ -42,9 +42,15 @@ function askDialog({ message, input = false, ok = 'OK', value = '', single = fal
 ink.askText = () => askDialog({ message: 'Note text', input: true, ok: 'Add note' });
 
 let toastTimer;
-function toast(msg, ms = 2800) {
+function toast(msg, ms = 2800, action = null) {
   const t = $('toast');
   t.textContent = msg;
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = action.label;
+    b.onclick = () => { t.classList.remove('show'); b.remove(); action.run(); };
+    t.append(' ', b);
+  }
   t.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove('show'), ms);
@@ -281,15 +287,38 @@ function updateFitBtn() {
 
 document.fonts?.addEventListener?.('loadingdone', () => { if (state.mode === 'play' && state.cur) layout(); });
 
+// How much of the 800px page is actually used, by text or by anything drawn on it.
+function chartWidth() {
+  const sheet = $('sheet');
+  const box = sheet.getBoundingClientRect();
+  if (!box.width) return PAGE_W;
+  const range = document.createRange();
+  const walk = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
+  let right = 0;
+  while (walk.nextNode()) {
+    if (!walk.currentNode.textContent.trim()) continue;
+    range.selectNodeContents(walk.currentNode);
+    right = Math.max(right, ((range.getBoundingClientRect().right - box.left) / box.width) * PAGE_W);
+  }
+  for (const k of state.ink?.strokes || []) {
+    if (k.tool === 'text') right = Math.max(right, k.x + String(k.text).length * k.size * 0.6);
+    else for (const p of k.pts || []) right = Math.max(right, p[0]);
+  }
+  return right ? Math.min(PAGE_W, Math.max(500, right + 24)) : PAGE_W;
+}
+
 function layout() {
   applyFit();
   const vp = $('viewport');
-  const s = Math.max(0.3, (vp.clientWidth / PAGE_W) * state.zoom);
+  // On a phone, crop the page's empty right side so the chart is bigger. Only the view is scaled, so annotations stay put.
+  const wide = vp.clientWidth < 600 && !db.isDoc(state.cur) ? chartWidth() : PAGE_W;
+  const s = Math.max(0.3, (vp.clientWidth / wide) * state.zoom);
   const h = Math.max($('sheet').offsetHeight + 40, vp.clientHeight / s);
   $('page').style.width = PAGE_W + 'px';
   $('page').style.height = h + 'px';
   $('page').style.transform = `scale(${s})`;
-  $('scaler').style.width = PAGE_W * s + 'px';
+  $('scaler').style.width = wide * s + 'px';
+  $('scaler').style.overflow = 'hidden';
   $('scaler').style.height = h * s + 'px';
   ink.setSize(PAGE_W, h, s);
 }
@@ -644,9 +673,16 @@ function renderSets() {
     mid.append(t, sub);
     li.append(
       gripEl(), num, mid,
-      iconBtn('▲', 'Move up', async () => { set.items = sets.move(set.items, i, -1); await saveSet(set); }, i === 0),
-      iconBtn('▼', 'Move down', async () => { set.items = sets.move(set.items, i, 1); await saveSet(set); }, i === rows.length - 1),
-      iconBtn('×', 'Remove from set', async () => { set.items.splice(i, 1); await saveSet(set); }),
+      iconBtn('×', 'Remove from set', async () => {
+        const [gone] = set.items.splice(i, 1);
+        await saveSet(set);
+        toast(`Removed “${song ? song.title : gone.title}” from the set`, 6000, { label: 'Undo', run: async () => {
+          const now = state.sets.find((x) => x.id === set.id);
+          if (!now) return;
+          now.items.splice(Math.min(i, now.items.length), 0, gone);
+          await saveSet(now);
+        } });
+      }),
     );
     li.onclick = () => {
       if (!song) return toast("That song isn't on this device yet. Try Sync, or add it again.", 4000);
@@ -670,6 +706,7 @@ function updateSetNav() {
   const c = setContext();
   $('setNav').hidden = !c;
   $('sgPrev').hidden = $('sgNext').hidden = !c;
+  $('sgUpNext').textContent = !c ? '' : c.i + 1 < c.list.length ? 'Next: ' + c.list[c.i + 1].song.title : 'Last song';
   if (!c) return;
   const gap = Math.max(0, Number(c.set.gap) || 0);
   const left = c.list.slice(c.i + 1).reduce((a, r) => a + db.durationOf(r.song), 0) + gap * (c.list.length - 1 - c.i);
@@ -1434,7 +1471,9 @@ function toggleMetroPanel() {
   if (show) syncMetroPanel(); else metroStop();
   layout();
 }
-$('btnMetro').onclick = $('sgMetro').onclick = toggleMetroPanel;
+function closeTools() { $('topbar').classList.remove('tools-open'); $('btnTools').classList.remove('on'); }
+$('btnMetro').onclick = $('sgMetro').onclick = () => { closeTools(); toggleMetroPanel(); };
+$('btnChords').addEventListener('click', closeTools);
 // phone layout: toolbar drop-down and on-demand annotation bar
 $('btnTools').onclick = (e) => { e.stopPropagation(); const open = !$('topbar').classList.contains('tools-open'); $('topbar').classList.toggle('tools-open', open); $('btnTools').classList.toggle('on', open); };
 $('btnAnno').onclick = () => { const on = !$('main').classList.contains('anno-open'); $('main').classList.toggle('anno-open', on); $('btnAnno').classList.toggle('on', on);
@@ -1711,6 +1750,19 @@ function nudgeSpeed(f) {
 }
 $('sgSlow').onclick = () => nudgeSpeed(0.85);
 $('sgFast').onclick = () => nudgeSpeed(1.18);
+let swipeFrom = null;
+$('viewport').addEventListener('touchstart', (e) => {
+  swipeFrom = state.stage && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null;
+}, { passive: true });
+$('viewport').addEventListener('touchend', (e) => {
+  const from = swipeFrom;
+  swipeFrom = null;
+  const vp = $('viewport');
+  if (!from || vp.scrollWidth > vp.clientWidth + 2) return; // zoomed in: a sideways drag pans the page
+  const dx = e.changedTouches[0].clientX - from.x;
+  const dy = e.changedTouches[0].clientY - from.y;
+  if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy) && Date.now() - from.t < 700) stepSet(dx < 0 ? 1 : -1);
+}, { passive: true });
 $('sgBig').onclick = () => $('zoomIn').onclick();
 $('sgSmall').onclick = () => $('zoomOut').onclick();
 document.addEventListener('keydown', (e) => {
