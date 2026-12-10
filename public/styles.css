@@ -326,3 +326,6 @@ body.night #viewport { background: #000; }
 #sgUpNext { display: none; }
 #app.stage #sgUpNext:not(:empty) { display: block; position: fixed; top: calc(env(safe-area-inset-top) + 6px); right: 8px; z-index: 5; max-width: 55vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 10px; background: rgba(0,0,0,.72); color: #fff; font-size: 13px; border-radius: 6px; pointer-events: none; }
 @media print { #sgUpNext { display: none !important; } }
+
+#joinAdvanced { margin-top: 12px; }
+#joinAdvanced summary { cursor: pointer; color: var(--muted); font-size: 13px; }

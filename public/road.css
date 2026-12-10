@@ -37,7 +37,7 @@ button:hover { background: #2e2e2e; }
 button:disabled { opacity: .4; }
 button.on, button.primary, #btnTools.on, #btnAnno.on, #btnFit.on, #btnCapo.on, #stageBar button.on { background: var(--accent); border-color: var(--accent); color: var(--onacc); }
 button.danger { color: #ff9a8a; }
-#btnStage { border-color: var(--accent); color: var(--accent); font-weight: 800; }
+#btnStage { font-weight: 800; }
 select { background: var(--rib); border: 2px solid var(--line); border-radius: 3px; min-height: 40px; padding: 6px 8px; font-family: var(--fn); font-weight: 700; font-size: 14px; letter-spacing: .04em; text-transform: uppercase; }
 input[type=search], dialog input:not([type=checkbox]), #askInput, .panel input[type=number] { background: #0d0d0d; border: 2px solid var(--line); border-radius: 3px; font-family: var(--fn); font-size: 16px; font-weight: 500; }
 .swatch, .iconbtn, .ccard .cv button, #songlist li.folder button { min-height: 0; }
@@ -242,3 +242,22 @@ dialog label input { text-transform: none; letter-spacing: 0; }
 /* extra end-of-chart room so the last lines can scroll clear of the Android nav bar and the stage bar */
 #viewport { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
 #app.stage #viewport { padding-bottom: calc(200px + env(safe-area-inset-bottom)); }
+
+input[type=range], input[type=checkbox] { accent-color: var(--accent); }
+
+/* ---- drawing tools stay closed until the pencil is tapped, on every screen size ---- */
+#topbar button#btnAnno.only-narrow { display: inline-flex; }
+#main:not(.anno-open) #annobar { display: none; }
+
+/* ---- tablets and small laptops: one row; transpose, capo and text size sit behind the sliders button ---- */
+@media (min-width: 821px) and (max-width: 1366px) {
+  #topbar button#btnTools.only-narrow { display: inline-flex; }
+  #topbar:not(.tools-open) #transposeGroup, #topbar:not(.tools-open) #zoomGroup { display: none; }
+  #transposeGroup, #zoomGroup { order: 9; }
+}
+@media (min-width: 821px) and (max-width: 1366px) {
+  #topbar:not(.tools-open) { flex-wrap: nowrap; gap: 4px; padding-left: 8px; padding-right: 8px; }
+  #topbar:not(.tools-open) #scrollSpeed { display: none; }
+  #topbar:not(.tools-open) #curTitle { flex: 1 1 0; min-width: 0; font-size: 20px; }
+  #topbar #setPos { min-width: 0; max-width: 120px; font-size: 13px; }
+}

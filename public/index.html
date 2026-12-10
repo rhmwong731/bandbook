@@ -241,7 +241,9 @@
         <p class="hint">Ask whoever set up the band for the invite code. You join once; this device then stays signed in.</p>
         <label>Invite code<input id="setCode" autocomplete="off" autocapitalize="off"></label>
         <label>Your name<input id="setName" autocomplete="off" placeholder="So the band knows who made changes"></label>
-        <label>Band server address<input id="setServer" autocomplete="off" placeholder="https://bandbook.yourname.workers.dev"></label>
+        <details id="joinAdvanced"><summary>Advanced</summary>
+          <label>Band server address<input id="setServer" autocomplete="off" placeholder="https://bandbook.yourname.workers.dev"></label>
+        </details>
         <div class="row"><button type="button" id="btnJoin" class="primary">Join band</button></div>
         <details><summary>Already joined on another device? Or have a recovery code?</summary>
           <p class="hint">On that device open Settings and tap “Link another device”. Type the code it shows here. You keep the same name and your own annotations. No signed-in device left? Ask your band admin for a recovery code and type it here.</p>

@@ -25,6 +25,6 @@ export function assess(i) {
   const broken = items.slice(0, 1).some((x) => x.ok === false);
   const warns = items.some((x) => x.ok === 'warn');
   const level = broken ? 'no' : warns ? 'check' : 'ready';
-  const label = { ready: 'Ready for offline', check: 'Offline: check', no: 'Not ready for offline' }[level];
+  const label = { ready: 'Ready for offline', check: 'Check offline setup', no: 'Not ready for offline' }[level];
   return { level, label, items };
 }

@@ -1103,6 +1103,7 @@ function fillSettings() {
   $('joinBox').hidden = joined;
   $('joinedBox').hidden = !joined;
   $('setServer').value = srv.serverUrl() || (location.protocol.startsWith('http') ? location.origin : '');
+  $('joinAdvanced').open = !$('setServer').value; // already filled in for almost everyone
   $('setName').value = srv.memberName() || db.settings.get('lastName', '');
   $('setCode').value = '';
   $('joinedInfo').textContent = joined ? `Joined ${srv.bandName() || 'the band'} as ${srv.memberName()}.` : '';
@@ -1477,7 +1478,8 @@ $('btnChords').addEventListener('click', closeTools);
 // phone layout: toolbar drop-down and on-demand annotation bar
 $('btnTools').onclick = (e) => { e.stopPropagation(); const open = !$('topbar').classList.contains('tools-open'); $('topbar').classList.toggle('tools-open', open); $('btnTools').classList.toggle('on', open); };
 $('btnAnno').onclick = () => { const on = !$('main').classList.contains('anno-open'); $('main').classList.toggle('anno-open', on); $('btnAnno').classList.toggle('on', on);
-  if (on) { $('topbar').classList.remove('tools-open'); $('btnTools').classList.remove('on'); } // the pen bar sits right under the toolbar, which would cover it
+  if (on) closeTools(); // the pen bar sits right under the toolbar, which would cover it
+  else document.querySelector('[data-tool="off"]')?.click(); // never leave a pen active with its bar hidden
   layout(); };
 document.addEventListener('pointerdown', (e) => {
   if (!$('topbar').classList.contains('tools-open') || $('topbar').contains(e.target)) return;

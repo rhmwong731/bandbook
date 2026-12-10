@@ -336,7 +336,7 @@ export function renderSheet(container, parsed, { transpose = 0, style = 'letters
   if (parsed.meta.tempo) facts.push(parsed.meta.tempo + ' bpm');
   if (parsed.meta.duration) facts.push(formatDuration(parseDuration(parsed.meta.duration)));
   if (parsed.meta.time) facts.push(parsed.meta.time);
-  if (facts.length) head.append(el('div', 'song-facts', facts.join('   ')));
+  if (facts.length) head.append(el('div', 'song-facts', facts.join('  |  ')));
   const words = parsed.meta.lyricist, music = parsed.meta.composer;
   const credit = words && music && words === music ? 'Words & music ' + words : [words && 'Words ' + words, music && 'Music ' + music].filter(Boolean).join(' · ');
   if (credit) head.append(el('div', 'song-credit', credit));
