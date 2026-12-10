@@ -18,18 +18,21 @@ const state = { songs: [], sets: [], view: 'songs', setId: null, activeSet: null
 const ink = new InkLayer($('ink'), $('viewport'));
 
 // ---------- helpers ----------
-function askDialog({ message, input = false, ok = 'OK', value = '', single = false }) {
+function askDialog({ message, input = false, ok = 'OK', value = '', single = false, check = '' }) {
   return new Promise((resolve) => {
     const d = $('dlgAsk');
     const ta = $('askInput');
     $('askMsg').textContent = message;
     ta.hidden = !input;
+    $('askCheckRow').hidden = !check;
+    $('askCheckText').textContent = check;
+    $('askCheck').checked = false;
     ta.value = value;
     ta.rows = single ? 1 : 3;
     ta.onkeydown = single ? (e) => { if (e.key === 'Enter') { e.preventDefault(); $('askOk').click(); } } : null;
     $('askOk').textContent = ok;
     const done = (v) => { if (d.open) d.close(); resolve(v); };
-    $('askOk').onclick = () => done(input ? (single ? ta.value.replace(/\s+/g, ' ') : ta.value).trim() : true);
+    $('askOk').onclick = () => done(input ? (single ? ta.value.replace(/\s+/g, ' ') : ta.value).trim() : check ? { checked: $('askCheck').checked } : true);
     $('askCancel').onclick = () => done(input ? '' : false);
     d.oncancel = () => done(input ? '' : false);
     d.showModal();
@@ -1125,7 +1128,7 @@ $('btnMembers').onclick = async () => {
     ul.textContent = '';
     for (const m of list) {
       const li = document.createElement('li');
-      li.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 0';
+      li.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;padding:8px 0';
       const t = document.createElement('span');
       t.textContent = `${m.name}  \u00b7  joined ${new Date(m.created).toLocaleDateString()}  \u00b7  last on ${m.last_seen ? new Date(m.last_seen).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'not yet'}`;
       const b = document.createElement('button');
@@ -1134,7 +1137,18 @@ $('btnMembers').onclick = async () => {
         if (!(await askDialog({ ok: 'Remove', message: `Remove ${m.name} from the band? Their device will be locked out of the band.` }))) return;
         try { await srv.removeMember(code, m.id); li.remove(); toast('Removed ' + m.name); } catch (e) { toast(e.message, 5000); }
       };
-      li.append(t, b);
+      const rc = document.createElement('button');
+      rc.type = 'button'; rc.textContent = 'Recovery code';
+      rc.onclick = async () => {
+        const yes = await askDialog({ ok: 'Make code', message: `Make a recovery code for ${m.name}? Whoever types it gets ${m.name}'s annotations, so give it only to them.`, check: 'Lost or stolen phone: also sign out all their old devices' });
+        if (!yes) return;
+        try {
+          const r = await srv.recoveryCode(code, m.id, yes.checked);
+          await askDialog({ ok: 'Done', message: `Recovery code for ${m.name}: ${r.code.toUpperCase()}\n\nOn their device: Settings, “Already joined on another device? Or have a recovery code?”, type the code. If they already joined again with the invite code, they tap “Leave band” first.\n\nIt works once, for ${r.minutes} minutes.` });
+        } catch (e) { toast(e.message, 6000); }
+      };
+      t.style.flex = '1 0 100%';
+      li.append(t, rc, b);
       ul.append(li);
     }
     if (!list.length) ul.textContent = 'No members yet.';

@@ -44,6 +44,8 @@ Editing together: if two people change different lines of a song, sync merges bo
 
 Chord shapes: the shape you pick in the chord diagrams is saved in the song as a standard ChordPro `{define: ...}` line, so it syncs, is backed up and exports with the song. **Capo:** the capo in Song info is the band's default. The chords you write are the sounding ones, and the chart and diagrams show the shapes to play with the capo. Everyone can set their own capo with the Capo −/+ next to transpose; it is saved only for them, per song, and follows them to their other devices.
 
+**Someone with no signed-in device left** (lost, wiped or cleared): **Settings > Your band > Members > Recovery code** next to their name (asks for the admin code). They type it under **Already joined on another device? Or have a recovery code?** and get their annotations back. It works once, for 30 minutes. Tick the lost or stolen box to sign out their old devices. If they already joined again with the invite code, they tap **Leave band** first, and you can then remove the extra entry. Only annotations they had synced come back.
+
 Removing someone: **Settings > Your band > Members** (asks for the admin code) locks their device out, including any devices linked to them. To change the invite code, run `npx wrangler secret put INVITE_CODE`.
 
 ## Features

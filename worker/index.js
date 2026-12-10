@@ -85,10 +85,10 @@ async function guessGate(req, env, kind) {
 }
 
 const LINK_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
-async function makeLink(env, me) {
+async function makeLink(env, me, minutes = 10) {
   const code = [...crypto.getRandomValues(new Uint8Array(6))].map((b) => LINK_ALPHABET[b % LINK_ALPHABET.length]).join('');
-  await env.FILES.put('link:' + code, me.id, { expirationTtl: 600 });
-  return json({ code, minutes: 10 });
+  await env.FILES.put('link:' + code, me.id, { expirationTtl: minutes * 60 });
+  return json({ code, minutes });
 }
 
 async function join(req, env) {
@@ -265,6 +265,16 @@ async function admin(req, env, url) {
   if (req.method === 'GET') {
     const r = await env.DB.prepare('SELECT m.id, m.name, m.created, MAX(COALESCE(m.last_seen, 0), COALESCE((SELECT MAX(d.last_seen) FROM members d WHERE d.owner = m.id), 0)) AS last_seen FROM members m WHERE m.revoked = 0 AND m.owner IS NULL ORDER BY m.created').all();
     return json({ members: r.results });
+  }
+  // recovery: the admin makes a link code for someone who has no signed-in device left
+  const rec = url.pathname.match(/^\/api\/members\/([A-Za-z0-9_-]+)\/link$/);
+  if (req.method === 'POST' && rec) {
+    const member = await env.DB.prepare('SELECT id FROM members WHERE id = ? AND revoked = 0 AND owner IS NULL').bind(rec[1]).first();
+    if (!member) return fail(404, 'No such member.');
+    const { signOut } = await readJson(req, 200);
+    // lost or stolen phone: give every old device a token nobody can present. The member and their annotations stay.
+    if (signOut === true) await env.DB.prepare("UPDATE members SET token_hash = 'lost-' || id WHERE id = ? OR owner = ?").bind(member.id, member.id).run();
+    return makeLink(env, member, 30);
   }
   const m = url.pathname.match(/^\/api\/members\/([A-Za-z0-9_-]+)$/);
   if (req.method === 'DELETE' && m) {

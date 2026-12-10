@@ -77,4 +77,5 @@ export const delSet = async (id) => (await request('DELETE', '/api/setlists/' + 
 export const putInk = async (songId, json) => (await request('PUT', '/api/ink/' + songId, { body: { json } })).data;
 export const putFolders = async (folders) => (await request('PUT', '/api/folders', { body: { folders } })).data;
 export const members = async (adminCode) => (await request('GET', '/api/members', { headers: { 'X-Admin-Code': adminCode } })).data.members;
+export const recoveryCode = async (adminCode, id, signOut) => (await request('POST', '/api/members/' + id + '/link', { body: { signOut }, headers: { 'X-Admin-Code': adminCode } })).data;
 export const removeMember = async (adminCode, id) => (await request('DELETE', '/api/members/' + id, { headers: { 'X-Admin-Code': adminCode } })).data;

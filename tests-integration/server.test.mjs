@@ -132,6 +132,23 @@ assert.equal((await call('GET', '/api/sync', { token: B.token })).status, 401, '
 assert.equal((await call('GET', '/api/sync', { token: A.token })).status, 200);
 assert.equal((await call('GET', '/api/members', { headers: { 'X-Admin-Code': 'adminpass' } })).data.members.filter((m) => m.name === 'Raph').length, 1, 'linked device is not a second member');
 
+// --- recovery code for a member with no signed-in device
+const admin = { 'X-Admin-Code': 'adminpass' };
+assert.equal((await call('POST', `/api/members/${A.member.id}/link`, { body: {} })).status, 403, 'needs the admin code');
+assert.equal((await call('POST', `/api/members/${A.member.id}/link`, { token: A.token, body: {} })).status, 403, 'a member token is not enough');
+assert.equal((await call('POST', `/api/members/${B.member.id}/link`, { headers: admin, body: {} })).status, 404, 'not for a removed member');
+let rec = (await call('POST', `/api/members/${A.member.id}/link`, { headers: admin, body: { signOut: false } })).data;
+assert.equal(rec.minutes, 30);
+const A3 = (await call('POST', '/api/join', { body: { link: rec.code } })).data;
+assert.equal(A3.member.id, A.member.id);
+assert.equal((await call('GET', '/api/me', { token: A.token })).status, 200, 'old devices stay signed in unless asked');
+rec = (await call('POST', `/api/members/${A.member.id}/link`, { headers: admin, body: { signOut: true } })).data;
+for (const t of [A.token, A2.token, A3.token]) assert.equal((await call('GET', '/api/me', { token: t })).status, 401, 'old devices signed out');
+const A4 = (await call('POST', '/api/join', { body: { link: rec.code } })).data;
+assert.equal(A4.member.id, A.member.id);
+assert.ok((await call('GET', '/api/sync?since=0', { token: A4.token })).data.ink.some((i) => i.song_id === inkSong), 'annotations come back');
+assert.ok((await call('GET', '/api/members', { headers: admin })).data.members.some((m) => m.id === A.member.id), 'still listed');
+
 // --- join rate limit
 let limited = false;
 for (let i = 0; i < 10; i++) if ((await call('POST', '/api/join', { body: { name: 'X', code: 'bad' + i } })).status === 429) limited = true;
