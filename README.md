@@ -49,6 +49,10 @@ Chord shapes: the shape you pick in the chord diagrams is saved in the song as a
 
 Removing someone: **Settings > Your band > Members** (asks for the admin code) locks their device out, including any devices linked to them. To change the invite code, run `npx wrangler secret put INVITE_CODE`.
 
+## Help for members
+
+The user manual is in the app: **Settings > Help**. Its text is in `public/js/help.js`; update it with any change to how the app is used.
+
 ## Features
 
 Chord charts (ChordPro) with transposing, folders, set lists with running time, drag and drop, freehand annotations (pen, highlighter, eraser, text), metronome with count-in, stage view, chord diagrams for guitar and ukulele with a voicing picker (including standard barre shapes and your own typed fingerings), capo view, a Fit button that sizes the text so the longest line fits without wrapping, Nashville/Roman numerals, version history and conflict resolution, a link-another-device code, PDF and image songs, audio links or attached audio, backup/restore, and a "Ready for offline" check.

@@ -369,3 +369,21 @@ body.night #viewport { background: #000; }
 #updateBar[hidden], body:has(#app.stage) #updateBar { display: none; }
 #updateBar button { flex: none; }
 @media print { #updateBar { display: none !important; } }
+
+/* help */
+#dlgHelp { width: min(640px, calc(100vw - 20px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+#dlgHelp h2:focus { outline: none; }
+#helpSearch { width: 100%; }
+#helpBody h3, #printSheet h3 { margin: 18px 0 6px; }
+#helpBody details { border-bottom: 1px solid var(--line); }
+#helpBody summary { cursor: pointer; padding: 10px 2px; }
+#helpBody ol { margin: 0 0 12px; padding-left: 22px; line-height: 1.5; }
+#helpBody li { margin-bottom: 4px; overflow-wrap: anywhere; }
+#dlgHelp > .row.end { position: sticky; bottom: -18px; background: inherit; padding: 10px 0; }
+#printSheet { display: none; }
+@media print {
+  body.printing-sheet { background: #fff !important; color: #000 !important; height: auto !important; overflow: visible !important; }
+  body.printing-sheet > *:not(#printSheet) { display: none !important; }
+  body.printing-sheet #printSheet { display: block; font: 13pt/1.5 sans-serif; color: #000; }
+  #printSheet summary { list-style: none; font-weight: 700; margin-top: 10px; }
+}

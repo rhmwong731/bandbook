@@ -250,6 +250,7 @@
 
 <dialog id="dlgSettings">
   <form method="dialog" id="formSettings">
+    <div class="row"><button type="button" id="btnHelp">Help: how to use BandBook</button></div>
     <div id="chartBox">
       <h2>Chords</h2>
       <label>Show chords as
@@ -371,6 +372,13 @@
   </form>
 </dialog>
 
+<dialog id="dlgHelp" aria-labelledby="helpTitle">
+  <h2 id="helpTitle" tabindex="-1" autofocus>Help</h2>
+  <input id="helpSearch" type="search" placeholder="Search help" autocomplete="off">
+  <div id="helpBody"></div>
+  <div class="row end"><button type="button" id="helpPrint">Print the gig checklist</button><button type="button" id="helpClose" class="primary">Close</button></div>
+</dialog>
+
 <dialog id="dlgMembers">
   <form method="dialog">
     <h2>Band members</h2>
@@ -433,6 +441,7 @@
   <div class="row end"><button id="askCancel">Cancel</button><button id="askOk" class="primary">OK</button></div>
 </dialog>
 
+<div id="printSheet"></div>
 <div id="nightTint" aria-hidden="true"></div>
 <div id="touchLock" hidden><button id="unlockBtn" type="button"><span>Hold to unlock</span></button></div>
 <div id="beatFlash" aria-hidden="true"></div>

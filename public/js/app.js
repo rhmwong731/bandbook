@@ -4,6 +4,7 @@ import { voicings, renderSvg, TUNINGS, shapeText, parseShape, customVoicing } fr
 import { Metronome, tapTempo, clampBpm, beatsPerBar } from './metronome.js';
 import { LivePlayer, plan, firstSound, liveBpm } from './live.js';
 import { VERSION, versionIn } from './version.js';
+import { HELP, searchHelp, renderHelp } from './help.js';
 import { renderDoc, closeDoc } from './docview.js';
 import { assess } from './offline.js';
 import { buildBackup, restoreBackup, backupName } from './backup.js';
@@ -1127,6 +1128,19 @@ function fillSettings() {
   $('setCode').value = '';
   $('joinedInfo').textContent = joined ? `Joined ${srv.bandName() || 'the band'} as ${srv.memberName()}.` : '';
 }
+// ---------- help ----------
+const showHelp = () => { const q = $('helpSearch').value; renderHelp($('helpBody'), searchHelp(q), { open: !!q.trim() }); };
+$('btnHelp').onclick = () => { $('dlgSettings').close(); $('helpSearch').value = ''; showHelp(); $('dlgHelp').showModal(); $('dlgHelp').scrollTop = 0; };
+$('helpSearch').oninput = showHelp;
+$('helpClose').onclick = () => $('dlgHelp').close();
+$('helpPrint').onclick = () => {
+  renderHelp($('printSheet'), HELP.filter((s) => s.gig), { open: true });
+  $('dlgHelp').close();
+  document.body.classList.add('printing-sheet');
+  window.addEventListener('afterprint', () => { document.body.classList.remove('printing-sheet'); $('printSheet').textContent = ''; }, { once: true });
+  window.print();
+};
+
 $('btnSettings').onclick = () => { showVersion(); checkVersion(true); fillSettings(); $('dlgSettings').showModal(); };
 
 $('btnJoin').onclick = async () => {
