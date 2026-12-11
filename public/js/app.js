@@ -3,6 +3,7 @@ import { parseChordPro, renderSheet, convertChordsOverLyrics, makeTransposer, ch
 import { voicings, renderSvg, TUNINGS, shapeText, parseShape, customVoicing } from './diagram.js';
 import { Metronome, tapTempo, clampBpm, beatsPerBar } from './metronome.js';
 import { LivePlayer, plan, firstSound, liveBpm } from './live.js';
+import { VERSION, versionIn } from './version.js';
 import { renderDoc, closeDoc } from './docview.js';
 import { assess } from './offline.js';
 import { buildBackup, restoreBackup, backupName } from './backup.js';
@@ -1126,7 +1127,7 @@ function fillSettings() {
   $('setCode').value = '';
   $('joinedInfo').textContent = joined ? `Joined ${srv.bandName() || 'the band'} as ${srv.memberName()}.` : '';
 }
-$('btnSettings').onclick = () => { fillSettings(); $('dlgSettings').showModal(); };
+$('btnSettings').onclick = () => { showVersion(); checkVersion(true); fillSettings(); $('dlgSettings').showModal(); };
 
 $('btnJoin').onclick = async () => {
   const code = $('setCode').value.trim();
@@ -1142,16 +1143,48 @@ $('btnJoin').onclick = async () => {
   } catch (e) { toast(e.message, 6000); }
   finally { $('btnJoin').disabled = false; }
 };
-$('btnUpdate').onclick = async () => {
-  $('btnUpdate').disabled = true;
-  toast('Checking for a new version…');
+// ---------- app version and updates ----------
+let latest = 0, laterFor = 0, checkedAt = 0;
+function showVersion() {
+  const newer = latest > VERSION;
+  $('verInfo').textContent = `This device is on version ${VERSION}.` + (newer ? ` Version ${latest} is ready.` : latest ? ' It is up to date.' : '');
+  $('updateText').textContent = `Version ${latest} of BandBook is ready. You are on ${VERSION}.`;
+  $('updateBar').hidden = !newer || latest === laterFor;
+}
+async function checkVersion(force) {
+  if (!location.protocol.startsWith('http') || (!force && Date.now() - checkedAt < 5 * 60 * 1000)) return;
+  checkedAt = Date.now();
+  try {
+    const res = await fetch('sw.js?fresh=' + Date.now(), { cache: 'no-store' });
+    if (res.ok) latest = versionIn(await res.text()) || latest;
+  } catch { return; /* offline: nothing to say */ }
+  showVersion();
+}
+async function updateApp() {
+  $('btnUpdate').disabled = $('updateNow').disabled = true;
+  toast('Getting the new version…');
   try {
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
-    if (reg) { await reg.update().catch(() => {}); await new Promise((r) => setTimeout(r, 1500)); }
+    if (reg) {
+      await reg.update().catch(() => {});
+      const next = reg.installing || reg.waiting; // wait until the new copy is saved before restarting
+      if (next) await new Promise((done) => {
+        const check = () => { if (next.state === 'activated' || next.state === 'redundant') done(); };
+        next.addEventListener('statechange', check);
+        setTimeout(done, 15000);
+        check();
+      });
+    }
   } catch { /* reload anyway */ }
   await flush();
   location.reload();
-};
+}
+$('btnUpdate').onclick = $('updateNow').onclick = updateApp;
+$('updateLater').onclick = () => { laterFor = latest; showVersion(); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
+window.addEventListener('online', () => checkVersion(true));
+setInterval(checkVersion, 30 * 60 * 1000);
+
 $('btnLink').onclick = async () => {
   const link = $('setLink').value.trim();
   if (!link) return toast('Enter the link code from your other device');
@@ -2082,6 +2115,7 @@ async function boot() {
   try {
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').then(() => setTimeout(refreshOfflineChip, 2500)).catch(() => {});
     navigator.storage?.persist?.().catch(() => {});
+    checkVersion(true);
   } catch { /* not available here */ }
 }
 boot();

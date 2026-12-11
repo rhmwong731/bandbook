@@ -363,3 +363,9 @@ body.night #viewport { background: #000; }
   #audioBar #aClick { flex: none; min-height: 36px; padding: 0 8px; font-size: 11px; }
 }
 #livePanel.editing { display: none; }
+
+/* "a new version is ready" reminder; never during a set */
+#updateBar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 12px); z-index: 30; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 20px); padding: 8px 10px 8px 14px; background: #191919; color: #f2ecdc; border: 2px solid #ff6a1a; border-radius: 6px; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+#updateBar[hidden], body:has(#app.stage) #updateBar { display: none; }
+#updateBar button { flex: none; }
+@media print { #updateBar { display: none !important; } }

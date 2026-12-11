@@ -284,6 +284,7 @@
     </div>
     <div id="backupBox">
       <h2>App version</h2>
+      <p id="verInfo"></p>
       <p class="hint">Fetches the latest version of BandBook and restarts it. Your songs, set lists and annotations stay as they are.</p>
       <div class="row"><button type="button" id="btnUpdate">Update the app now</button></div>
       <h2>Backup</h2>
@@ -437,5 +438,10 @@
 <div id="beatFlash" aria-hidden="true"></div>
 <div id="toast" role="status"></div>
 <script type="module" src="js/app.js"></script>
+<div id="updateBar" hidden role="status">
+  <span id="updateText"></span>
+  <button type="button" id="updateNow" class="primary">Update</button>
+  <button type="button" id="updateLater">Later</button>
+</div>
 </body>
 </html>

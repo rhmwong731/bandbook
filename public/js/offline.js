@@ -14,9 +14,9 @@ export function assess(i) {
   if (i.missingFiles > 0) add('warn', `${i.missingFiles} PDF/image song${i.missingFiles > 1 ? 's' : ''} missing the file on this device.`, 'Tap Sync while online to download them.');
   else add(true, `${i.songs} song${i.songs === 1 ? '' : 's'} stored on this device.`);
 
-  if (i.unsynced > 0) add('warn', `${i.unsynced} change${i.unsynced > 1 ? 's' : ''} not synced to Drive yet.`, 'Safe on this device. Sync when you are back online.');
+  if (i.unsynced > 0) add('warn', `${i.unsynced} change${i.unsynced > 1 ? 's' : ''} not synced to the band yet.`, 'Safe on this device. Sync when you are back online.');
   else if (i.lastSync) add(true, 'Last synced ' + i.lastSyncText + '.');
-  else add(true, 'Not synced with Drive yet (songs are local only).');
+  else add(true, 'Not synced with the band yet (songs are local only).');
 
   if (i.persisted) add(true, 'Storage is protected from being cleared.');
   else if (i.installed) add(true, 'Installed on the home screen (the browser keeps its data).');
