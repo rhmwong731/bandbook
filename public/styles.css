@@ -348,3 +348,18 @@ body.night #viewport { background: #000; }
   #aMini.playing::after { content: '\275A\275A'; }
 }
 @media print { #aMini { display: none !important; } }
+
+/* click + backing track */
+#livePanel .lvopts { display: none; }
+#livePanel.setup .lvopts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; flex: 0 0 100%; }
+#livePanel .lvrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex: 0 0 100%; }
+#livePanel #lvStart { width: 84px; }
+#livePanel #lvStatus { flex: 1; font-variant-numeric: tabular-nums; font-size: 15px; }
+#livePanel #lvGo { min-width: 140px; }
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
+  #app.scrolling #livePanel { display: none; }
+  #livePanel #lvGo { min-width: 0; }
+  #livePanel #lvStatus { font-size: 13px; }
+  #audioBar #aClick { flex: none; min-height: 36px; padding: 0 8px; font-size: 11px; }
+}
+#livePanel.editing { display: none; }

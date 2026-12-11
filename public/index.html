@@ -142,7 +142,31 @@
       <span id="aTime">0:00</span>
       <select id="aSpeed" title="Playback speed"><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="0.9">0.9x</option><option value="1" selected>1x</option><option value="1.1">1.1x</option><option value="1.25">1.25x</option></select>
       <label class="check"><input type="checkbox" id="aLoop"> Loop</label>
+      <button id="aClick" type="button" title="Click track for playing live" aria-expanded="false" hidden>Click</button>
       <a id="aLink" target="_blank" rel="noopener noreferrer" hidden>Open audio link</a>
+    </div>
+
+    <div id="livePanel" class="panel" hidden>
+      <button id="lvGo" class="primary" type="button">Start with click</button>
+      <span id="lvStatus" role="status"></span>
+      <button id="lvSetup" type="button" aria-expanded="false">Set up</button>
+      <div class="lvopts">
+        <div class="lvrow">
+          <span class="inl">Beat 1 at (seconds)</span>
+          <button type="button" data-nudge="-0.1">&minus;.1</button>
+          <button type="button" data-nudge="-0.01">&minus;.01</button>
+          <input id="lvStart" type="number" step="0.01" inputmode="decimal" aria-label="Where beat 1 falls in the track, in seconds">
+          <button type="button" data-nudge="0.01">+.01</button>
+          <button type="button" data-nudge="0.1">+.1</button>
+          <button id="lvFind" type="button">Find first sound</button>
+        </div>
+        <label class="inl">Count-in <select id="lvCount"><option value="1">1 bar</option><option value="2">2 bars</option></select></label>
+        <label class="inl">Click <select id="lvWhole"><option value="1">Whole song</option><option value="0">Count-in only</option></select></label>
+        <label class="check"><input type="checkbox" id="lvSplit"> Click left, track right</label>
+        <label class="check"><input type="checkbox" id="lvScroll"> Auto-scroll after count-in</label>
+        <label class="inl">Click vol <input id="lvClickVol" type="range" min="0" max="1" step="0.05"></label>
+        <label class="inl">Track vol <input id="lvTrackVol" type="range" min="0" max="1" step="0.05"></label>
+      </div>
     </div>
 
     <div id="stageArea">

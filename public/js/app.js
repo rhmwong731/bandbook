@@ -2,6 +2,7 @@ import * as db from './store.js';
 import { parseChordPro, renderSheet, convertChordsOverLyrics, makeTransposer, chordsOf, setDirective, parseDuration, formatDuration, parseDefines, setDefine } from './chordpro.js';
 import { voicings, renderSvg, TUNINGS, shapeText, parseShape, customVoicing } from './diagram.js';
 import { Metronome, tapTempo, clampBpm, beatsPerBar } from './metronome.js';
+import { LivePlayer, plan, firstSound, liveBpm } from './live.js';
 import { renderDoc, closeDoc } from './docview.js';
 import { assess } from './offline.js';
 import { buildBackup, restoreBackup, backupName } from './backup.js';
@@ -188,6 +189,7 @@ async function openSong(id, setId = null) {
   state.ink = await db.getInk(song.id);
   state.activeSet = setId;
   metroStop();
+  if (liveSong !== id) liveStop();
   db.settings.set('lastSong', id);
   setMode('play');
   updateSetNav();
@@ -333,6 +335,8 @@ function setMode(mode) {
   $('editorWrap').hidden = !edit;
   $('viewport').hidden = edit;
   $('annobar').hidden = edit;
+  if (edit) liveStop();
+  $('livePanel').classList.toggle('editing', edit);
   const doc = db.isDoc(state.cur);
   $('transposeGroup').hidden = edit || doc;
   $('viewGroup').hidden = edit;
@@ -1077,6 +1081,7 @@ async function dropCurrentSong(everyone) {
     if (song.driveId) { if (everyone) await removeSongEverywhere(song); else keepOffDevice(song.id); }
   } catch (e) { return toast(e.message, 5000); }
   metroStop();
+  liveStop();
   await db.del('songs', song.id);
   await db.del('ink', song.id);
   await db.del('files', song.id);
@@ -1457,10 +1462,12 @@ function metroPause() {
   metroUi('paused');
 }
 function metroResume() {
+  liveStop();
   if (!metro.resume()) return toast('This browser has no audio support for the metronome');
   metroUi('running');
 }
 function metroStart() {
+  liveStop();
   metro.countBars = Number($('mCount').value);
   metro.volume = Number($('mVol').value);
   $('scrollSpeed').value = db.settings.get('scrollSpeed', 30);
@@ -1551,10 +1558,11 @@ async function setupAudio() {
   if (src) { el.src = src; el.playbackRate = Number($('aSpeed').value); el.loop = $('aLoop').checked; } else el.removeAttribute('src');
   $('aSeek').value = 0;
   $('aTime').textContent = '0:00';
+  setupLive(song, rec);
   layout();
 }
-$('aPlay').onclick = () => { const el = $('audioEl'); if (el.paused) el.play().catch(() => toast('Could not play that audio')); else el.pause(); };
-$('aMini').onclick = () => $('aPlay').onclick();
+$('aPlay').onclick = () => { liveStop(); const el = $('audioEl'); if (el.paused) el.play().catch(() => toast('Could not play that audio')); else el.pause(); };
+$('aMini').onclick = () => (live.running ? liveStop() : !$('livePanel').hidden ? liveStart() : $('aPlay').onclick());
 function showPlaying(on) {
   $('aPlay').textContent = on ? 'Pause' : 'Play';
   $('audioBar').classList.toggle('playing', on);
@@ -1570,6 +1578,163 @@ $('audioEl').addEventListener('timeupdate', () => {
 $('aSeek').oninput = (e) => { const el = $('audioEl'); if (el.duration) el.currentTime = (Number(e.target.value) / 1000) * el.duration; };
 $('aSpeed').onchange = (e) => { $('audioEl').playbackRate = Number(e.target.value); };
 $('aLoop').onchange = (e) => { $('audioEl').loop = e.target.checked; };
+
+// ---------- click + backing track (playing live) ----------
+const live = new LivePlayer();
+let liveSong = '';   // the song the panel is set up for
+let liveFile = null; // its attached audio
+let liveBusy = false;
+let liveSaveTimer = 0;
+const liveNum = (key, fallback) => { const v = db.settings.get(key, fallback); return Number.isFinite(Number(v)) ? Number(v) : fallback; };
+const trackStartRaw = () => { const m = meta(); return m.x_trackstart ?? m.trackStart ?? ''; };
+const liveTempo = () => liveBpm(meta().tempo) || liveBpm(state.ink?.tempo);
+
+function setupLive(song, rec) {
+  const same = liveSong === song.id && liveFile?.blob.size === rec?.blob.size;
+  if (!same) {
+    liveStop();
+    clearTimeout(liveSaveTimer);
+    liveSaveTimer = 0;
+    $('livePanel').classList.remove('setup');
+  }
+  liveSong = song.id;
+  liveFile = rec || null;
+  $('aClick').hidden = !rec;
+  // a song already lined up opens ready to start; otherwise the panel waits for the Click button
+  if (!rec) $('livePanel').hidden = true;
+  else if (!same) $('livePanel').hidden = trackStartRaw() === '';
+  $('aClick').setAttribute('aria-expanded', String(!$('livePanel').hidden));
+  if (!liveSaveTimer) $('lvStart').value = trackStartRaw() || '0';
+  $('lvCount').value = String(liveNum('liveCountIn', 1));
+  $('lvWhole').value = db.settings.get('liveWhole', true) ? '1' : '0';
+  $('lvSplit').checked = db.settings.get('liveSplit', true);
+  $('lvScroll').checked = db.settings.get('liveScroll', false);
+  $('lvClickVol').value = liveNum('liveClickVol', 0.8);
+  $('lvTrackVol').value = liveNum('liveTrackVol', 0.9);
+  if (!live.running) liveUi();
+}
+
+function liveUi() {
+  const on = live.running || liveBusy;
+  $('lvGo').textContent = liveBusy ? 'Loading…' : live.running ? 'Stop' : 'Start with click';
+  $('lvGo').classList.toggle('running', on);
+  $('aMini').classList.toggle('playing', on);
+  if (!on) {
+    const bpm = liveTempo();
+    $('lvGo').disabled = !bpm;
+    $('lvStatus').textContent = bpm ? `${bpm} bpm, ${beatsPerBar(meta().time)} beats` : 'Save a tempo to this song first (Metronome)';
+  } else $('lvGo').disabled = false;
+}
+
+function liveStop() {
+  const was = live.running || liveBusy;
+  live.stop();
+  liveBusy = false;
+  if (!was) return;
+  stopScroll();
+  if (!state.stage) keepAwake(false);
+  liveUi();
+}
+
+async function liveStart() {
+  const rec = liveFile, id = liveSong, bpm = liveTempo();
+  if (!rec || !bpm || live.running || liveBusy) return;
+  metroStop();
+  $('audioEl').pause();
+  stopScroll();
+  try { live.unlock(); } catch (e) { return toast(e.message, 4000); }
+  liveBusy = true;
+  liveUi();
+  let buffer;
+  try { buffer = await live.load(id + ':' + rec.blob.size, rec.blob); }
+  catch { liveBusy = false; liveUi(); return toast('Could not read that audio file. Try an MP3 or WAV.', 4000); }
+  if (!liveBusy || liveSong !== id) return; // stopped, or another song was opened, while it loaded
+  liveBusy = false;
+  const p = plan({
+    bpm, beats: beatsPerBar(meta().time), countBars: Number($('lvCount').value), offset: Number($('lvStart').value) || 0,
+    duration: buffer.duration, wholeSong: $('lvWhole').value === '1',
+  });
+  live.start(buffer, p, { split: $('lvSplit').checked, clickVol: Number($('lvClickVol').value), trackVol: Number($('lvTrackVol').value) }, () => { stopScroll(); if (!state.stage) keepAwake(false); liveUi(); });
+  $('livePanel').classList.remove('setup');
+  $('lvSetup').setAttribute('aria-expanded', 'false');
+  keepAwake(true);
+  liveUi();
+  layout();
+  let shown = -1, scrolled = false;
+  const draw = () => {
+    if (!live.running) return;
+    const k = Math.floor(live.time / p.beat);
+    if (k >= 0 && k !== shown) {
+      shown = k;
+      const counting = k < p.countBeats;
+      $('lvStatus').textContent = counting ? `Count ${(k % p.beats) + 1}` : `Bar ${Math.floor((k - p.countBeats) / p.beats) + 1} · ${((k - p.countBeats) % p.beats) + 1}`;
+      flashBeat(k % p.beats === 0, counting);
+      if (!counting && !scrolled && $('lvScroll').checked && state.mode === 'play') {
+        scrolled = true;
+        $('scrollSpeed').value = db.settings.get('scrollSpeed', 30);
+        startScroll();
+        syncStageScroll();
+      }
+    }
+    requestAnimationFrame(draw);
+  };
+  requestAnimationFrame(draw);
+}
+
+// beat 1 is saved with the song, so the other device gets it on the next Sync
+function saveTrackStart() {
+  const song = state.cur;
+  if (!song || song.id !== liveSong) return;
+  clearTimeout(liveSaveTimer);
+  const value = String(Math.round((Number($('lvStart').value) || 0) * 1000) / 1000);
+  liveSaveTimer = setTimeout(async () => {
+    liveSaveTimer = 0;
+    if (db.isDoc(song)) { song.info = { ...(song.info || {}), trackStart: value }; song.infoDirty = true; }
+    else {
+      song.text = setDirective(song.text, 'x_trackstart', value);
+      db.refreshMeta(song);
+      song.dirty = !!song.driveId;
+    }
+    song.updatedAt = Date.now();
+    await db.put('songs', song);
+    await reloadKeepCur();
+    updateSyncState();
+  }, 700);
+}
+
+$('aClick').onclick = () => {
+  const show = $('livePanel').hidden;
+  if (!show) liveStop();
+  $('livePanel').hidden = !show;
+  $('livePanel').classList.toggle('setup', show && trackStartRaw() === '');
+  $('lvSetup').setAttribute('aria-expanded', String($('livePanel').classList.contains('setup')));
+  $('aClick').setAttribute('aria-expanded', String(show));
+  layout();
+};
+$('lvGo').onclick = () => (live.running || liveBusy ? liveStop() : liveStart());
+$('lvSetup').onclick = () => { const on = $('livePanel').classList.toggle('setup'); $('lvSetup').setAttribute('aria-expanded', String(on)); layout(); };
+document.querySelectorAll('#livePanel [data-nudge]').forEach((b) => {
+  b.onclick = () => { $('lvStart').value = String(Math.round(((Number($('lvStart').value) || 0) + Number(b.dataset.nudge)) * 1000) / 1000); saveTrackStart(); };
+});
+$('lvStart').onchange = saveTrackStart;
+$('lvFind').onclick = async () => {
+  const rec = liveFile, id = liveSong;
+  if (!rec) return;
+  try {
+    live.unlock();
+    const buf = await live.load(id + ':' + rec.blob.size, rec.blob);
+    if (liveSong !== id) return;
+    $('lvStart').value = String(firstSound(Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i)), buf.sampleRate));
+    saveTrackStart();
+    toast('Beat 1 set to the first sound. Start it and nudge if the click is off.', 4000);
+  } catch { toast('Could not read that audio file. Try an MP3 or WAV.', 4000); }
+};
+$('lvCount').onchange = (e) => db.settings.set('liveCountIn', Number(e.target.value));
+$('lvWhole').onchange = (e) => db.settings.set('liveWhole', e.target.value === '1');
+$('lvSplit').onchange = (e) => db.settings.set('liveSplit', e.target.checked);
+$('lvScroll').onchange = (e) => db.settings.set('liveScroll', e.target.checked);
+$('lvClickVol').onchange = (e) => db.settings.set('liveClickVol', Number(e.target.value));
+$('lvTrackVol').onchange = (e) => db.settings.set('liveTrackVol', Number(e.target.value));
 
 // ---------- song info ----------
 let pendingAudio; // undefined = unchanged, null = remove, File = attach
@@ -1609,7 +1774,7 @@ $('formInfo').addEventListener('submit', async (e) => {
     song.title = v('iTitle') || song.title;
     song.artist = fields.artist;
     song.key = fields.key;
-    song.info = { composer: fields.composer, lyricist: fields.lyricist, copyright: fields.copyright, capo: fields.capo, tempo: fields.tempo, time: fields.time, duration: fields.duration, audio: fields.audio };
+    song.info = { ...(song.info?.trackStart ? { trackStart: song.info.trackStart } : {}), composer: fields.composer, lyricist: fields.lyricist, copyright: fields.copyright, capo: fields.capo, tempo: fields.tempo, time: fields.time, duration: fields.duration, audio: fields.audio };
     song.infoDirty = true;
   } else {
     let text = song.text;
@@ -1739,6 +1904,7 @@ $('sgLock').onclick = () => setLock(true);
 $('sgNight').onclick = () => { const on = !document.body.classList.contains('night'); applyNight(on); db.settings.set('nightMode', on); };
 
 function setStage(on) {
+  if (!on && live.running) setTimeout(() => keepAwake(true), 0);
   state.stage = on;
   $('app').classList.toggle('stage', on);
   $('stageBar').hidden = !on;

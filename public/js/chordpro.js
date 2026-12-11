@@ -9,6 +9,7 @@ const FLAT_KEYS = new Set(['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Dm', 'Gm', 'Cm', 
 export const CHORD_RE = /^[A-G][#b]?(?:maj|Maj|MAJ|min|Min|m|M|dim|aug|sus|add|°|\+|-)?[0-9]*(?:(?:sus|add|maj|dim|aug|alt|[#b+-])[0-9]*)*(?:\([^)]*\))?(?:\/[A-G][#b]?)?$/;
 
 const DIRECTIVE_ALIASES = {
+  x_trackstart: 'x_trackstart', // where beat 1 falls in the attached track (seconds), for playing live with a click
   t: 'title', title: 'title', st: 'subtitle', subtitle: 'subtitle', artist: 'artist', composer: 'composer', lyricist: 'lyricist', copyright: 'copyright',
   key: 'key', capo: 'capo', tempo: 'tempo', time: 'time', duration: 'duration', length: 'duration', audio: 'audio',
   c: 'comment', comment: 'comment', ci: 'comment', cb: 'comment',
@@ -35,7 +36,7 @@ export function parseChordPro(text) {
         if (!g) continue;
         name = g[1] === 'end' ? 'end' : 'start_' + g[2].replace(/[^a-z0-9-]/g, '-');
       }
-      if (['title', 'subtitle', 'artist', 'composer', 'lyricist', 'copyright', 'key', 'capo', 'tempo', 'time', 'duration', 'audio'].includes(name)) meta[name] = value;
+      if (['title', 'subtitle', 'artist', 'composer', 'lyricist', 'copyright', 'key', 'capo', 'tempo', 'time', 'duration', 'audio', 'x_trackstart'].includes(name)) meta[name] = value;
       else if (name === 'comment') lines.push({ type: 'comment', text: value });
       else if (name === 'end') lines.push({ type: 'sectionEnd' });
       else lines.push({ type: 'sectionStart', kind: name.replace('start_', ''), label: value });

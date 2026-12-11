@@ -12,7 +12,7 @@ const hiddenIds = () => new Set(db.settings.get('hidden', []));
 const hide = (id) => db.settings.set('hidden', [...hiddenIds(), id].slice(-500));
 
 export const MAX_AUDIO = 20 * 1024 * 1024; // the server's limit; bigger files stay on the device that has them
-const INFO_KEYS = ['composer', 'lyricist', 'copyright', 'capo', 'tempo', 'time', 'duration', 'audio'];
+const INFO_KEYS = ['composer', 'lyricist', 'copyright', 'capo', 'tempo', 'time', 'duration', 'audio', 'trackStart'];
 const infoOf = (s) => ({ artist: s.artist || '', key: s.key || '', ...(s.info || {}) });
 
 // Attached audio, and song info (including the audio link) for PDF / image charts. The last change wins.

@@ -53,6 +53,12 @@ Removing someone: **Settings > Your band > Members** (asks for the admin code) l
 
 Chord charts (ChordPro) with transposing, folders, set lists with running time, drag and drop, freehand annotations (pen, highlighter, eraser, text), metronome with count-in, stage view, chord diagrams for guitar and ukulele with a voicing picker (including standard barre shapes and your own typed fingerings), capo view, a Fit button that sizes the text so the longest line fits without wrapping, Nashville/Roman numerals, version history and conflict resolution, a link-another-device code, PDF and image songs, audio links or attached audio, backup/restore, and a "Ready for offline" check.
 
+## Playing live with a click and backing track
+
+Attach the track to the song (20 MB or less to share it), save the song's tempo, then tap **Click** on the audio bar. Set where beat 1 falls (**Find first sound**, then nudge), and tap **Start with click**. With **Click left, track right** on, a stereo Y-cable sends the click to your in-ears and the track (in mono) to the PA. Beat 1 is saved with the song; Sync on each device before the gig.
+
+The track needs one steady tempo. Run the audio from one device, over a cable (Bluetooth adds delay), with notifications off.
+
 ## Running locally
 
 ```
@@ -71,6 +77,7 @@ public/                     the app (this folder is what gets served)
   js/chordpro.js            parse, transpose, numerals, render (tested)
   js/diagram.js             chord voicings + SVG diagrams (tested)
   js/metronome.js           WebAudio metronome (tested)
+  js/live.js                click + backing track on one audio clock (tested)
   js/ink.js                 annotation canvas
   js/store.js               IndexedDB + settings
   js/server.js              client for the band server
